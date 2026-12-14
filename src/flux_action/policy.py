@@ -20,6 +20,7 @@ training, EMA and training-state resume are not implemented here.
 from __future__ import annotations
 
 import json
+import warnings
 from collections import deque
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
@@ -304,7 +305,7 @@ class FluxActionPolicy(nn.Module):
         self.config.single_frame_encode = True
         if isinstance(self.dit, JointSingleSeq):
             dims = _prepared_bf16_dims(self.config)
-            if dims is None or self.device.type != "cuda":
+            if dims is None or self.device.type not in ("cuda", "xpu"):
                 return False
             from .models.transformer_inf_bf16 import BF16InferenceDiT
 
@@ -315,6 +316,10 @@ class FluxActionPolicy(nn.Module):
                 "prepared backend requires released DROID geometry"
             )
         self.dit.validate_runtime_device()
+        if compile and self.device.type != "cuda":
+            # torch.compile is validated on CUDA only; other accelerators run eager.
+            warnings.warn(f"compile is not supported on {self.device.type}; running eager", stacklevel=2)
+            compile = False
         if compile and self.dit._compiled_hot is None:
             self.dit.compile_static()
             self.dit.compile_hot()
@@ -573,8 +578,8 @@ class FluxActionPolicy(nn.Module):
             finally:
                 if self._offload_text_encoder:
                     encoder.to("cpu")
-                    if device.type == "cuda":
-                        torch.cuda.empty_cache()
+                    if device.type in ("cuda", "xpu"):
+                        getattr(torch, device.type).empty_cache()
             for caption, ctx in zip(todo, encoded, strict=True):
                 self._ctx_cache[keys[caption]] = (
                     ctx.to(self.dtype_),
@@ -845,7 +850,7 @@ class FluxActionPolicy(nn.Module):
                     for i in idx[start : start + cfg.vae_batch_windows]
                 ]
             )  # (nb, 3, T, Hc, Wc)
-            with torch.autocast("cuda", dtype=torch.bfloat16, enabled=device.type == "cuda"):
+            with torch.autocast(device.type, dtype=torch.bfloat16, enabled=device.type in ("cuda", "xpu")):
                 latents.append(
                     history.encode_windows(self.video_vae, videos, cfg)
                     if cfg.inference_profile == "history"
@@ -1114,7 +1119,7 @@ class FluxActionPolicy(nn.Module):
         integration. ``committed_actions``: see :meth:`predict_action_chunk`."""
         self.config.validate_inference()
         prefixes = self._committed_targets(batch, committed_actions)
-        if self._inference_prepared and self.dit._compiled_hot is not None:
+        if self._inference_prepared and self.dit._compiled_hot is not None and self.device.type == "cuda":
             torch.compiler.cudagraph_mark_step_begin()
         if self.training:
             # Prediction enters eval once; validation callers may resume training.
@@ -1230,7 +1235,7 @@ class FluxActionPolicy(nn.Module):
         cfg = self.config
         assert cfg.camera_layout == "droid", "composite inference requires DROID layout"
         self.config.validate_inference()
-        if self._inference_prepared and self.dit._compiled_hot is not None:
+        if self._inference_prepared and self.dit._compiled_hot is not None and self.device.type == "cuda":
             torch.compiler.cudagraph_mark_step_begin()
         if self.training:
             # Prediction enters eval once; validation callers may resume training.

@@ -4,17 +4,18 @@ Install once for standalone inference and full fine-tuning. The first prediction
 released DROID checkpoint and a recorded observation; no robot is required.
 For SO-101 task LoRA, use the [LeRobot workflow](so101-lora.md) and its separate environment.
 
-Inference and training require Linux and an NVIDIA GPU. Data preparation and tests also run on CPU.
+Inference supports NVIDIA CUDA and Intel XPU on Linux. Training requires an NVIDIA GPU;
+data preparation and tests also run on CPU.
 
 ## Requirements
 
 | Component | Example environment |
 |---|---|
-| GPU / driver | NVIDIA H200, CUDA 12.8 |
+| GPU / driver | NVIDIA H200 with CUDA 12.8, or an Intel GPU with a supported XPU driver |
 | Python | 3.12 |
-| torch / torchvision | 2.10.0+cu128 / 0.25.0+cu128 |
+| torch / torchvision | CUDA: 2.10.0+cu128 / 0.25.0+cu128; XPU: 2.13.0+xpu / 0.28.0+xpu |
 | transformers | 5.16.1 |
-| NATTEN | 0.21.6 (`+torch2100cu128` wheel) |
+| NATTEN | CUDA: 0.21.6 (`+torch2100cu128` wheel); not required for XPU |
 
 Match the NATTEN wheel to your architecture, torch and CUDA versions. Install FFmpeg with an AV1
 decoder for the recorded-data example and training; check that `ffmpeg -version` runs.
@@ -38,11 +39,41 @@ uv pip install --python .venv/bin/python 'natten==0.21.6+torch2100cu128' -f http
 - `--extra serve` installs `websockets` and `msgpack` for [serving to RoboLab](#serve-to-robolab).
 - NATTEN is not part of `uv.lock` because its wheels are built per torch and CUDA version. Pick the
   wheel from [whl.natten.org](https://whl.natten.org/) whose suffix matches your installed torch
-  (`torch2100cu128` for torch 2.10.0 with CUDA 12.8). The video VAE uses neighborhood attention and
-  imports NATTEN when it is loaded, so every GPU workflow needs it.
+  (`torch2100cu128` for torch 2.10.0 with CUDA 12.8). The video VAE uses NATTEN neighborhood
+  attention on CUDA, so every CUDA workflow needs it; CPU and XPU use a built-in PyTorch path.
 
 If you run `uv sync` again, reinstall NATTEN afterwards: it is installed separately from the lockfile.
 Run the commands below from the repository root. Keep generated files under ignored `outputs/`.
+
+### Intel XPU inference
+
+Install a supported Intel GPU driver first. After cloning, use these commands instead of the
+`uv sync` and NATTEN steps above. The lockfile pins CUDA PyTorch, so install the XPU wheels first,
+then the project without the lockfile's CUDA sources:
+
+```sh
+uv venv --python 3.12
+uv pip install --python .venv/bin/python \
+  --index-url https://download.pytorch.org/whl/xpu torch==2.13.0 torchvision==0.28.0
+uv pip install --python .venv/bin/python --no-sources -e '.[encoders,data,serve]'
+export UV_NO_SYNC=1
+```
+
+`UV_NO_SYNC=1` keeps every `uv run` command in these guides on the XPU environment; without it,
+`uv run` syncs the CUDA wheels from the lockfile. Set it again in each new shell. XPU uses the built-in
+PyTorch neighborhood-attention implementation, so no NATTEN wheel is needed. Check that PyTorch can
+see the device, then follow the guides with `--device xpu`:
+
+```sh
+uv run python -c 'import torch; assert torch.xpu.is_available(); print(torch.xpu.get_device_name(0))'
+uv run flux-action infer --checkpoint outputs/droid \
+  --observation outputs/public-droid/observation.npz --task "$task_caption" \
+  --output outputs/droid/xpu-inference --device xpu
+```
+
+XPU support is limited to BF16 inference; training and FP8r inference remain CUDA-only.
+`torch.compile` is also CUDA-only: on XPU the policy runs eagerly and `--compile-dit` is ignored
+with a warning.
 
 ## Choose a checkpoint
 
