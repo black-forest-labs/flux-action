@@ -72,8 +72,9 @@ uv run flux-action infer --checkpoint outputs/droid \
 ```
 
 XPU support is limited to BF16 inference; training and FP8r inference remain CUDA-only.
-`torch.compile` is also CUDA-only: on XPU the policy runs eagerly and `--compile-dit` is ignored
-with a warning.
+`--compile-dit` is opt-in on XPU, including for serving, which defaults to eager there. On an Arc iGPU it
+cut steady-state inference by about 30%, but the first call spends minutes compiling, and Triton must
+come from the XPU build of PyTorch (the install above avoids the lockfile's CUDA `triton`).
 
 ## Choose a checkpoint
 
@@ -535,7 +536,7 @@ These options apply to `serve-robolab` and `infer`, leaving the export unchanged
 
 | Option | Effect |
 |---|---|
-| `--compile-dit` / `--no-compile-dit` | Compile the prepared DiT and video VAE encoder; on by default for serving, off offline. Compiled results are not bit-identical across processes |
+| `--compile-dit` / `--no-compile-dit` | Compile the prepared DiT and video VAE encoder; on by default for serving (except on XPU), off offline. Compiled results are not bit-identical across processes |
 | `--offload-text-encoder` | Keep the text encoder on CPU between caption-cache misses |
 
 Serving warms one request before listening (`--warmup 1`); a new prompt length bucket

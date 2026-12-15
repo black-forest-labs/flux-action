@@ -20,7 +20,6 @@ training, EMA and training-state resume are not implemented here.
 from __future__ import annotations
 
 import json
-import warnings
 from collections import deque
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
@@ -294,12 +293,13 @@ class FluxActionPolicy(nn.Module):
             policy.load_state_dict(state, strict=True, assign=True)
         return policy.to(target).eval()
 
-    def prepare_inference(self, *, compile: bool = True) -> bool:
+    def prepare_inference(self, *, compile: bool | None = None) -> bool:
         """Install the prepared BF16 backend and compile the DiT and VAE encoder.
 
         BF16 policies stay trainable and saveable until this explicit operation.
         Native FP8r policies already own their prepared weights and only need
-        validation and compilation here.
+        validation and compilation here. ``compile=None`` compiles everywhere except XPU, where
+        compilation is opt-in.
         """
         # Older packages explicitly disable this; serving encodes only the observed frame.
         self.config.single_frame_encode = True
@@ -316,10 +316,8 @@ class FluxActionPolicy(nn.Module):
                 "prepared backend requires released DROID geometry"
             )
         self.dit.validate_runtime_device()
-        if compile and self.device.type != "cuda":
-            # torch.compile is validated on CUDA only; other accelerators run eager.
-            warnings.warn(f"compile is not supported on {self.device.type}; running eager", stacklevel=2)
-            compile = False
+        if compile is None:
+            compile = self.device.type != "xpu"
         if compile and self.dit._compiled_hot is None:
             self.dit.compile_static()
             self.dit.compile_hot()

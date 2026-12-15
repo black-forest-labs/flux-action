@@ -43,7 +43,7 @@ def _add_checkpoint_arguments(parser) -> None:
     parser.add_argument("--subfolder", help="policy package within the repository, e.g. variants/gd-fp8r")
 
 
-def _add_precision_arguments(parser, *, compile_default: bool) -> None:
+def _add_precision_arguments(parser, *, compile_default: bool | None) -> None:
     """Serve-time precision knobs shared by ``infer`` and ``serve-robolab`` (see inference/precision.py)."""
     parser.add_argument(
         "--compile-dit",
@@ -199,7 +199,7 @@ def main():
     serve.add_argument(
         "--setting", action="append", default=[], metavar="KEY=VALUE", help="inference override"
     )
-    _add_precision_arguments(serve, compile_default=True)
+    _add_precision_arguments(serve, compile_default=None)
     serve.add_argument(
         "--warmup", type=int, default=1, help="requests answered before listening (compiles the graphs)"
     )
