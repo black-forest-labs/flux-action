@@ -542,4 +542,4 @@ These options apply to `serve-robolab` and `infer`, leaving the export unchanged
 Serving warms one request before listening (`--warmup 1`); a new prompt length bucket
 may compile again. Stable prompt geometry reuses compiled programs across solver
 steps and requests. Offline timings with `--compile-dit` include compilation.
-Python `prepare_inference()` enables compilation by default; pass `compile=False` to disable it.
+Python `prepare_inference()` compiles by default except on XPU; pass `compile=True` to opt in there, or `compile=False` to disable it elsewhere.
