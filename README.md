@@ -8,6 +8,11 @@ denoised together with the next video frames.
 
 This repository is the standalone training and inference code for robots, simulators and games.
 
+[![Try FLUX 3 Action](https://huggingface.co/datasets/huggingface/badges/resolve/main/open-in-hf-spaces-md.svg)](https://huggingface.co/spaces/black-forest-labs/flux-3-action-space)
+
+Try the [live demo](https://huggingface.co/spaces/black-forest-labs/flux-3-action-space): type an instruction and watch the
+DROID policy drive a simulated Franka arm in 3D, live in your browser. Its code is in [`flux_space/`](flux_space/).
+
 [Weights](https://huggingface.co/collections/black-forest-labs/flux-3-action) ·
 [Documentation](https://docs.bfl.ai/flux_3/flux3_action_overview) ·
 [Blog post](https://huggingface.co/blog/black-forest-labs/flux-3-action) ·

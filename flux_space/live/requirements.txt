@@ -1,0 +1,14 @@
+--find-links https://whl.natten.org/
+torch==2.13.0
+torchvision==0.28.0
+natten==0.21.7+torch2130cu130
+transformers==5.16.1
+huggingface-hub>=0.34,<2
+safetensors>=0.4.3,<1
+einops==0.8.1
+numpy>=2.0,<2.3
+mujoco==3.5.0
+opencv-python-headless
+imageio
+imageio-ffmpeg
+scipy

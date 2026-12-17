@@ -1,0 +1,3 @@
+libosmesa6-dev
+libgl1
+ffmpeg

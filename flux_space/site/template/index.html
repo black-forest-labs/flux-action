@@ -1,0 +1,321 @@
+<!doctype html>
+<!--
+  FLUX 3 Action — Static Recorded Simulation Viewer
+  Panel arrangement and interaction structure adapted from amazon-far/Ora
+  (ora/playground/static/index.html), pinned commit a5a61e684e6cfc5e9ae503f6fc1ee1f8a7e2f3da,
+  licensed under Apache-2.0.
+  Upstream NOTICE: Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+  See LICENSE-ORA for full license text and statement of changes.
+  Visual design follows Black Forest Labs' Brand System (Instrument Sans + IBM Plex Mono,
+  bundled locally under SIL OFL 1.1; see fonts/OFL-*.txt).
+  3D WebGL scene viewer powered by locally bundled Three.js r170 (MIT; vendor/three/LICENSE-THREE).
+-->
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FLUX 3 Action</title>
+  <link rel="stylesheet" href="fonts/fonts.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#input">Skip to instruction bar</a>
+
+  <!-- Full-window robot stage: interactive 3D MuJoCo scene primary, video.mp4 fallback -->
+  <div class="stage" id="stage">
+    <div id="stage-3d" class="stage-3d" hidden></div>
+    <video
+      id="stage-video"
+      class="view-frame"
+      playsinline
+      preload="auto"
+      hidden
+      aria-label="Recorded robot exterior view (2D video fallback)"
+    >
+      Your browser does not support HTML5 video playback.
+    </video>
+    <!-- Hidden synced composite stream feeding the 3 policy camera tiles -->
+    <video
+      id="inputs-video"
+      muted
+      playsinline
+      preload="auto"
+      hidden
+      aria-hidden="true"
+    ></video>
+
+    <div class="view-loading" id="view-loading" aria-live="polite">
+      <div class="vl-card">
+        <div class="vl-label" id="vl-title">Loading scene</div>
+        <div class="vl-bar" aria-hidden="true"><span class="vl-bar-fill"></span></div>
+        <div class="vl-detail" id="vl-detail">Reading manifest</div>
+      </div>
+    </div>
+
+    <div class="orbit-hint" id="orbit-hint" aria-hidden="true" hidden>
+      <span class="hint-desktop">Drag to orbit · Scroll to zoom · R reset</span>
+      <span class="hint-phone">Drag to orbit</span>
+    </div>
+  </div>
+
+  <!-- Top corner HUD: plain typographic wordmark + History (left), Scenes & Settings (right) -->
+  <header class="hud-top">
+    <div class="hud-left">
+      <span class="wordmark">FLUX 3 Action</span>
+      <span class="hud-div" aria-hidden="true"></span>
+      <button
+        type="button"
+        class="ctrl-btn"
+        id="side-btn"
+        aria-label="History"
+        aria-expanded="false"
+      >
+        <span class="btn-ic" data-icon="history" aria-hidden="true"></span>
+        <span class="btn-lbl">History</span>
+      </button>
+    </div>
+
+    <div class="hud-right">
+      <button
+        type="button"
+        class="ctrl-btn"
+        id="scene-btn"
+        aria-label="Scenes and tasks"
+        aria-expanded="false"
+      >
+        <span class="btn-ic" data-icon="scene" aria-hidden="true"></span>
+        <span class="btn-lbl">Scenes</span>
+      </button>
+      <button
+        type="button"
+        class="ctrl-btn"
+        id="settings-btn"
+        aria-label="Settings"
+        aria-expanded="false"
+      >
+        <span class="btn-ic" data-icon="gear" aria-hidden="true"></span>
+        <span class="btn-lbl">Settings</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- History slide-over drawer (top left) -->
+  <aside class="side" id="side" aria-label="History and recorded episodes" aria-hidden="true">
+    <div class="panel-head">
+      <span class="panel-title">History</span>
+      <button type="button" class="icon-btn xs" id="side-close" data-icon="close" aria-label="Close history"></button>
+    </div>
+    <div class="side-body" id="side-body"></div>
+  </aside>
+
+  <!-- Three synced camera tiles at top centre: Exterior Left, Wrist, Exterior Right -->
+  <section class="cams" id="cams" aria-label="Robot policy camera views"></section>
+
+  <!-- Error card when manifest.json fails to load -->
+  <div class="fault" id="load-error" role="alert" hidden>
+    <div class="fault-card">
+      <div class="fault-kicker">Load error</div>
+      <h3>Could not load recorded episodes</h3>
+      <p id="load-error-text"></p>
+    </div>
+  </div>
+
+  <!-- Settings popover (top right) -->
+  <div class="panel pop settings" id="settings-pop" role="region" aria-label="Settings" hidden></div>
+
+  <!-- Scene / Task panel (top right, shares slot with Settings) -->
+  <div class="panel flank right" id="scene-pop" role="region" aria-label="Scenes and tasks" hidden></div>
+
+  <!-- Bottom-centre dock: match tray (typing only), compact bar, and one quiet meta line -->
+  <div class="dock" id="dock">
+    <section class="panel match-tray" id="match-tray" aria-label="Matching recorded instructions" hidden></section>
+
+    <form class="dock-card" id="composer" autocomplete="off">
+      <!-- Row 1: recorded instruction filter -->
+      <div class="bar-input-row">
+        <span class="input-icon" data-icon="search" aria-hidden="true"></span>
+        <input
+          type="text"
+          id="input"
+          class="input"
+          placeholder="Filter recorded instructions or kitchens…"
+          aria-label="Filter recorded instructions or kitchens"
+          autocomplete="off"
+          spellcheck="false"
+        >
+        <button
+          type="button"
+          class="icon-btn xs"
+          id="input-clear"
+          data-icon="close"
+          aria-label="Clear filter"
+          hidden
+        ></button>
+      </div>
+
+      <!-- Row 2: unified playback timeline & view controls -->
+      <div class="bar-controls">
+        <button
+          type="button"
+          class="play-btn"
+          id="play-btn"
+          aria-label="Play"
+        ></button>
+        <button
+          type="button"
+          class="icon-btn"
+          id="replay-btn"
+          data-icon="reset"
+          title="Replay from start"
+          aria-label="Replay from start"
+        ></button>
+
+        <div class="scrub-wrap" id="scrub-wrap">
+          <div class="scrub-track-box">
+            <div class="scrub-track" aria-hidden="true">
+              <div class="scrub-fill" id="scrub-fill"></div>
+            </div>
+            <input
+              type="range"
+              id="scrub"
+              min="0"
+              max="1000"
+              value="0"
+              step="1"
+              aria-label="Playback position"
+            >
+          </div>
+          <span class="time-readout" id="time-readout">0:00 / 0:00</span>
+        </div>
+
+        <div class="ctrl-group">
+          <button
+            type="button"
+            class="ctrl-btn sm on"
+            id="bar-cams-btn"
+            aria-label="Toggle camera tiles"
+            aria-pressed="true"
+          >
+            <span class="btn-ic" data-icon="cams" aria-hidden="true"></span>
+            <span class="btn-lbl">Cameras</span>
+          </button>
+          <button
+            type="button"
+            class="icon-btn"
+            id="reset-cam-btn"
+            data-icon="camReset"
+            title="Reset 3D camera (R)"
+            aria-label="Reset 3D camera"
+            hidden
+          ></button>
+        </div>
+      </div>
+    </form>
+
+    <!-- One small quiet text line (no box): active instruction, kitchen/room, outcome, recorded notice, rate, scripted label -->
+    <div class="meta-line" id="meta-line" role="status" aria-live="polite">
+      <span class="m-active" id="active-prompt">Loading recorded episodes</span>
+      <span class="m-scene-lbl" id="active-scene"></span>
+      <span class="m-result" id="active-result"></span>
+      <span class="h-sep" aria-hidden="true">·</span>
+      <span class="h-rec">Recorded simulation</span>
+      <span class="h-sep" aria-hidden="true">·</span>
+      <span class="h-rate" id="status-rate">Loading…</span>
+      <span class="h-sep" id="status-selection-sep" aria-hidden="true" hidden>·</span>
+      <span class="h-sel" id="status-selection" hidden></span>
+      <span class="h-sep" id="status-scripted-sep" aria-hidden="true" hidden>·</span>
+      <span class="h-scripted" id="status-scripted" hidden>
+        <span class="dot warn" aria-hidden="true"></span>
+        <span>Scripted test motion, not FLUX</span>
+      </span>
+    </div>
+
+    <!-- Short plain note shown only on runs that carry an explicit simulator note (e.g. open_ep001) -->
+    <div class="episode-note" id="episode-note" role="note" hidden></div>
+
+    <!-- Shown only when 3D view is unavailable or fails to load -->
+    <div class="stage-notice" id="stage-notice" role="status" aria-live="polite" hidden></div>
+  </div>
+
+  <div id="sr-status" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+  <script>
+    (function () {
+      var sign = "";
+      try {
+        sign = new URLSearchParams(window.location.search).get("__sign") || "";
+      } catch (_e) {}
+
+      function signUrl(url) {
+        if (!sign || !url || typeof url !== "string") return url;
+        if (/^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(url)) return url;
+        var hashIdx = url.indexOf("#");
+        var base = hashIdx >= 0 ? url.slice(0, hashIdx) : url;
+        var hash = hashIdx >= 0 ? url.slice(hashIdx) : "";
+        if (/(?:^|[?&])__sign=/.test(base)) return url;
+        return base + (base.indexOf("?") >= 0 ? "&" : "?") + "__sign=" + encodeURIComponent(sign) + hash;
+      }
+      window.__hfSignUrl = signUrl;
+
+      function showBootError(msg) {
+        var vl = document.getElementById("view-loading");
+        var box = document.getElementById("load-error");
+        var txt = document.getElementById("load-error-text");
+        var rate = document.getElementById("status-rate");
+        if (vl) vl.hidden = true;
+        if (txt) txt.textContent = msg;
+        if (box) box.hidden = false;
+        if (rate) rate.textContent = "Unable to load application";
+      }
+
+      if (sign) {
+        var mods = [
+          "./viewer3d.js",
+          "./vendor/three/three.module.min.js",
+          "./vendor/three/OrbitControls.js",
+          "./vendor/three/GLTFLoader.js",
+          "./vendor/three/BufferGeometryUtils.js"
+        ];
+        var imports = {};
+        for (var i = 0; i < mods.length; i++) imports[mods[i]] = signUrl(mods[i]);
+        var im = document.createElement("script");
+        im.type = "importmap";
+        im.textContent = JSON.stringify({ imports: imports });
+        document.head.appendChild(im);
+
+        if (typeof FontFace === "function" && document.fonts) {
+          var lat = "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD";
+          var ext = "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF";
+          [
+            ["Instrument Sans", "fonts/instrument-sans-latin.woff2", { weight: "400 600", style: "normal", display: "swap", unicodeRange: lat }],
+            ["Instrument Sans", "fonts/instrument-sans-latin-ext.woff2", { weight: "400 600", style: "normal", display: "swap", unicodeRange: ext }],
+            ["IBM Plex Mono", "fonts/ibm-plex-mono-400-latin.woff2", { weight: "400", style: "normal", display: "swap", unicodeRange: lat }],
+            ["IBM Plex Mono", "fonts/ibm-plex-mono-400-latin-ext.woff2", { weight: "400", style: "normal", display: "swap", unicodeRange: ext }],
+            ["IBM Plex Mono", "fonts/ibm-plex-mono-500-latin.woff2", { weight: "500", style: "normal", display: "swap", unicodeRange: lat }],
+            ["IBM Plex Mono", "fonts/ibm-plex-mono-500-latin-ext.woff2", { weight: "500", style: "normal", display: "swap", unicodeRange: ext }]
+          ].forEach(function (f) {
+            try {
+              document.fonts.add(new FontFace(f[0], 'url("' + signUrl(f[1]) + '") format("woff2")', f[2]));
+            } catch (_e) {}
+          });
+        }
+      }
+
+      window.addEventListener("error", function (ev) {
+        if (window.__fluxAppBooted) return;
+        var detail = ev && ev.message ? " (" + ev.message + ")" : "";
+        showBootError("Could not load viewer modules" + detail + ". Reload the page or ensure this folder is served over HTTP.");
+      });
+
+      var s = document.createElement("script");
+      s.type = "module";
+      s.src = signUrl("./app.js");
+      s.onerror = function () {
+        if (window.__fluxAppBooted) return;
+        showBootError("Could not load viewer modules (app.js or 3D viewer script failed to load). Reload the page or ensure this folder is served over HTTP.");
+      };
+      document.body.appendChild(s);
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+# Large binaries live on the Hugging Face Space (black-forest-labs/flux-3-action-space), not in git.
+# Fetch them with: python tools/fetch_assets.py
+/scenes_bundle.tar.gz
+/static/scenes/*.glb.gz
+/static/scenes/*/thumb.jpg
+/tools/robosuite_assets/meshes/
+/tools/robosuite_assets/textures/
+/static/vendor/three/*.js
+
+# The Space ships a copy of ../../src/flux_action, added by tools/publish.py (see README.md).
+/flux_action/
+/.publish/
+
+# Runtime output
+/_scene_cache/
+MUJOCO_LOG.TXT
+
+# huggingface_hub download metadata (tools/fetch_assets.py)
+/.cache/
