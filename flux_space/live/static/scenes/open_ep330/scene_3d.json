@@ -1,0 +1,102 @@
+{
+  "scene_id": "open_ep330",
+  "house_key": "ithor_val_house_218_r5.5m",
+  "scene_label": "Living room (House 218)",
+  "glb_url": "scenes/ithor_val_house_218_r5.5m.glb.gz",
+  "fps": 15.152,
+  "policy_dt_ms": 66.0,
+  "init_body_names": [
+    "box_86df61ee7bca1cc249a9fb0fe82e7f58_1_1_0",
+    "box_86df61ee7bca1cc249a9fb0fe82e7f58_1_2_0",
+    "box_86df61ee7bca1cc249a9fb0fe82e7f58_1_3_0",
+    "box_86df61ee7bca1cc249a9fb0fe82e7f58_1_4_0",
+    "box_86df61ee7bca1cc249a9fb0fe82e7f58_1_5_0",
+    "remotecontrol_dbbd4afce0b009e98224c7453fb4cfc5_1_1_0",
+    "remotecontrol_dbbd4afce0b009e98224c7453fb4cfc5_1_2_0",
+    "floorlamp_e49e1c74fb2ec6e86934b2e05f984c4b_1_1_0",
+    "houseplant_ba048e16c21865f450a9a3f76ecbd117_1_1_0",
+    "pillow_c223d0fc3107c8eb43a3c5876f16cbfc_1_1_0",
+    "laptop_de5352f233c6a9b4bf912bb08ebc2810_1_1_0",
+    "laptop_de5352f233c6a9b4bf912bb08ebc2810_1_2_0",
+    "tablelamp_72cfdabeeb270d1d086fea2c07e33f6f_1_1_0",
+    "cellulartelephone_4a51b9da92477e478b1a5867575dc6a1_1_1_0",
+    "wateringcan_d70b28d9e1a8f2b72e55c0e91e3f2918_1_1_0",
+    "newspaper_32e8aa82f950c83054787a8099d14cf0_1_1_0",
+    "chestofdrawers_00cb676ade118a73800fe1e4c94d1444_1_1_0",
+    "chestofdrawers_00cb676ade118a73800fe1e4c94d1444_1_2_0",
+    "chestofdrawers_00cb676ade118a73800fe1e4c94d1444_1_3_0",
+    "chestofdrawers_00cb676ade118a73800fe1e4c94d1444_1_4_0",
+    "chestofdrawers_00cb676ade118a73800fe1e4c94d1444_1_5_0",
+    "chestofdrawers_00cb676ade118a73800fe1e4c94d1444_1_6_0",
+    "chestofdrawers_00cb676ade118a73800fe1e4c94d1444_1_7_0",
+    "chestofdrawers_00cb676ade118a73800fe1e4c94d1444_1_8_0",
+    "chestofdrawers_00cb676ade118a73800fe1e4c94d1444_1_9_0",
+    "coffeetable_39385ff1b4651b8a9c0ad22268132896_1_1_0",
+    "stand_31b07f5264063f6ad9c93269111427ba_1_1_0",
+    "diningtable_9ad22c85731f44adaa87de6c1f5efb23_1_1_0",
+    "sofa_1c67cb4f711b541113498b684cc1b58c_1_1_0",
+    "sofa_1c67cb4f711b541113498b684cc1b58c_1_2_0",
+    "chair_a44a77e3a110950fbf9b273ca8f7ed97_1_1_0",
+    "chair_87b88284f6a655622319293cbe85a48e_2_1_0",
+    "chair_87b88284f6a655622319293cbe85a48e_3_1_0",
+    "chair_87b88284f6a655622319293cbe85a48e_4_1_0",
+    "stand_31b07f5264063f6ad9c93269111427ba_2_1_0",
+    "chair_a44a77e3a110950fbf9b273ca8f7ed97_2_1_0",
+    "statue_d0357892bc2a737e4da2f5a294c60c5e_1_1_0",
+    "robot_0/base",
+    "robot_0/fr3_link0",
+    "robot_0/fr3_link1",
+    "robot_0/fr3_link2",
+    "robot_0/fr3_link3",
+    "robot_0/fr3_link4",
+    "robot_0/fr3_link5",
+    "robot_0/fr3_link6",
+    "robot_0/fr3_link7",
+    "robot_0/gripper/base",
+    "robot_0/gripper/left_driver",
+    "robot_0/gripper/left_coupler",
+    "robot_0/gripper/left_spring_link",
+    "robot_0/gripper/left_follower",
+    "robot_0/gripper/right_driver",
+    "robot_0/gripper/right_coupler",
+    "robot_0/gripper/right_spring_link",
+    "robot_0/gripper/right_follower"
+  ],
+  "initial_camera": {
+    "pos": [
+      -0.9785118304709759,
+      1.192458628562822,
+      -3.626948993182707
+    ],
+    "target": [
+      0.3215878071468676,
+      0.41783054996610225,
+      -4.2843623122716235
+    ],
+    "fov": 52.0,
+    "mujoco_pos": [
+      -0.9785,
+      3.6269,
+      1.1925
+    ],
+    "mujoco_target": [
+      0.3216,
+      4.2844,
+      0.4178
+    ],
+    "check": {
+      "method": "raycast_solver",
+      "occlusions": 0,
+      "clearance_m": 1.116,
+      "max_abs_ndc_x": 0.416,
+      "ndc_y_range": [
+        -0.438,
+        0.277
+      ],
+      "robot_target_ndc_sep_x": 0.447,
+      "rel_azimuth_deg": 65,
+      "elevation_deg": 28,
+      "distance_m": 1.65
+    }
+  }
+}

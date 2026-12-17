@@ -1,0 +1,329 @@
+<!doctype html>
+<!--
+  FLUX 3 Action — Live Simulation Viewer
+  Panel arrangement and interaction structure adapted from amazon-far/Ora
+  (ora/playground/static/index.html), pinned commit a5a61e684e6cfc5e9ae503f6fc1ee1f8a7e2f3da,
+  licensed under Apache-2.0.
+  Upstream NOTICE: Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+  See LICENSE-ORA for full license text and statement of changes.
+  Visual design follows Black Forest Labs' Brand System (Instrument Sans + IBM Plex Mono,
+  bundled locally under SIL OFL 1.1; see fonts/OFL-*.txt).
+  3D WebGL scene viewer powered by locally bundled Three.js r170 (MIT; vendor/three/LICENSE-THREE).
+-->
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FLUX 3 Action — Live Simulation</title>
+  <link rel="stylesheet" href="fonts/fonts.css" id="css-fonts">
+  <link rel="stylesheet" href="styles.css" id="css-styles">
+  <script>
+    (function () {
+      try {
+        var s = new URLSearchParams(window.location.search).get("__sign");
+        if (!s) return;
+        var q = "?__sign=" + encodeURIComponent(s);
+        var f = document.getElementById("css-fonts");
+        var st = document.getElementById("css-styles");
+        if (f) f.href = "fonts/fonts.css" + q;
+        if (st) st.href = "styles.css" + q;
+      } catch (_e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#input">Skip to instruction bar</a>
+
+  <!-- Full-window robot stage: live interactive 3D MuJoCo scene (2D live camera fallback when WebGL is unavailable) -->
+  <div class="stage mode-3d" id="stage">
+    <div id="stage-3d" class="stage-3d"></div>
+    <img
+      id="stage-2d"
+      class="view-frame"
+      hidden
+      alt="Live robot exterior view (2D camera fallback)"
+    >
+
+    <div class="view-loading" id="view-loading" aria-live="polite">
+      <div class="vl-card">
+        <div class="vl-label" id="vl-title">Loading live scene</div>
+        <div class="vl-bar" aria-hidden="true"><span class="vl-bar-fill"></span></div>
+        <div class="vl-detail" id="vl-detail">Connecting to simulator</div>
+      </div>
+    </div>
+
+    <div class="orbit-hint" id="orbit-hint" aria-hidden="true" hidden>
+      <span class="hint-desktop">Drag to orbit · Scroll to zoom · R reset</span>
+      <span class="hint-phone">Drag to orbit</span>
+    </div>
+  </div>
+
+  <!-- Top corner HUD: plain typographic wordmark (left), Scenes + Settings (right) -->
+  <header class="hud-top">
+    <div class="hud-left">
+      <span class="wordmark">FLUX 3 Action</span>
+    </div>
+
+    <div class="hud-right">
+      <button
+        type="button"
+        class="ctrl-btn"
+        id="scene-btn"
+        aria-label="Scenes"
+        aria-expanded="false"
+      >
+        <span class="btn-ic" data-icon="scene" aria-hidden="true"></span>
+        <span class="btn-lbl">Scenes</span>
+      </button>
+      <button
+        type="button"
+        class="ctrl-btn"
+        id="settings-btn"
+        aria-label="Settings"
+        aria-expanded="false"
+      >
+        <span class="btn-ic" data-icon="gear" aria-hidden="true"></span>
+        <span class="btn-lbl">Settings</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Three synced policy camera tiles at top centre: Ext Left, Wrist, Ext Right -->
+  <section class="cams" id="cams" aria-label="Robot policy camera views"></section>
+
+  <!-- Error card when scene initialization fails -->
+  <div class="fault" id="load-error" role="alert" hidden>
+    <div class="fault-card">
+      <div class="fault-kicker">Load error</div>
+      <h3>Could not load live scene</h3>
+      <p id="load-error-text"></p>
+    </div>
+  </div>
+
+  <!-- Scenes selector panel (top right) -->
+  <aside class="panel flank right" id="scene-panel" aria-label="Scenes" hidden>
+    <div class="panel-head">
+      <span class="panel-title">Scenes</span>
+      <button type="button" class="icon-btn xs" id="scene-close" data-icon="close" aria-label="Close scenes"></button>
+    </div>
+    <div class="scroll" id="scene-body"></div>
+    <div class="panel-foot">
+      <span class="panel-foot-note" id="scene-foot-note">9 scenes · switching resets the robot</span>
+    </div>
+  </aside>
+
+  <!-- Settings popover (top right) -->
+  <div class="panel pop settings" id="settings-pop" role="region" aria-label="Settings" hidden></div>
+
+  <!-- Bottom-centre dock: instruction composer + Run, playback timeline, and one quiet meta line -->
+  <div class="dock" id="dock">
+    <form class="dock-card" id="composer" autocomplete="off">
+      <!-- Row 1: live instruction input + Run/Stop -->
+      <div class="bar-input-row">
+        <input
+          type="text"
+          id="input"
+          class="input"
+          placeholder="Type an instruction for the robot…"
+          aria-label="Robot instruction"
+          autocomplete="off"
+          spellcheck="false"
+        >
+        <button
+          type="button"
+          class="icon-btn xs"
+          id="input-clear"
+          data-icon="close"
+          aria-label="Clear instruction"
+          hidden
+        ></button>
+        <button
+          type="submit"
+          class="run-btn"
+          id="run-btn"
+          disabled
+        >Run</button>
+      </div>
+
+      <!-- Row 2: unified playback timeline & view controls -->
+      <div class="bar-controls">
+        <button
+          type="button"
+          class="play-btn"
+          id="play-btn"
+          aria-label="Play"
+          disabled
+        ></button>
+        <button
+          type="button"
+          class="icon-btn"
+          id="replay-btn"
+          data-icon="reset"
+          title="Replay from start"
+          aria-label="Replay from start"
+          disabled
+        ></button>
+
+        <div class="scrub-wrap" id="scrub-wrap">
+          <div class="scrub-track-box">
+            <div class="scrub-track" aria-hidden="true">
+              <div class="scrub-buffered" id="scrub-buffered"></div>
+              <div class="scrub-fill" id="scrub-fill"></div>
+            </div>
+            <input
+              type="range"
+              id="scrub"
+              min="0"
+              max="1000"
+              value="0"
+              step="1"
+              aria-label="Playback position"
+              disabled
+            >
+          </div>
+          <span class="time-readout" id="time-readout">0:00 / 0:00</span>
+        </div>
+
+        <div class="ctrl-group">
+          <button
+            type="button"
+            class="ctrl-btn sm on"
+            id="bar-cams-btn"
+            aria-label="Toggle camera tiles"
+            aria-pressed="true"
+          >
+            <span class="btn-ic" data-icon="cams" aria-hidden="true"></span>
+            <span class="btn-lbl">Cameras</span>
+          </button>
+          <button
+            type="button"
+            class="icon-btn"
+            id="reset-cam-btn"
+            data-icon="camReset"
+            title="Reset 3D camera (R)"
+            aria-label="Reset 3D camera"
+          ></button>
+        </div>
+      </div>
+    </form>
+
+    <!-- One small quiet text line (no box): instruction, scene, live status, live simulation label -->
+    <div class="meta-line" id="meta-line" role="status" aria-live="polite">
+      <span class="m-active" id="active-prompt">Loading live scene</span>
+      <span class="m-scene-lbl" id="active-scene">Kitchen (House 100)</span>
+      <span class="m-result" id="active-status"></span>
+      <span class="h-sep" aria-hidden="true">·</span>
+      <span class="h-live">Live simulation</span>
+    </div>
+
+    <!-- Shown only on stream/ZeroGPU errors or warnings -->
+    <div class="stage-notice" id="stage-notice" role="status" aria-live="polite" hidden></div>
+  </div>
+
+  <div id="sr-status" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+  <script>
+    (function () {
+      // 1. Private HF Space ?__sign JWT propagation (iframe SameSite=Lax cookie workaround)
+      var sign = "";
+      try {
+        sign = new URLSearchParams(window.location.search).get("__sign") || "";
+      } catch (_e) {}
+
+      function signUrl(url) {
+        if (!sign || !url || typeof url !== "string") return url;
+        if (/^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(url)) return url;
+        var hashIdx = url.indexOf("#");
+        var base = hashIdx >= 0 ? url.slice(0, hashIdx) : url;
+        var hash = hashIdx >= 0 ? url.slice(hashIdx) : "";
+        if (/(?:^|[?&])__sign=/.test(base)) return url;
+        return base + (base.indexOf("?") >= 0 ? "&" : "?") + "__sign=" + encodeURIComponent(sign) + hash;
+      }
+      window.__hfSignUrl = signUrl;
+
+      // 2. ZeroGPU iframe auth handshake (Gradio PR #13210 / gradio-app/gradio#13209)
+      // Required so logged-in HF PRO visitors receive their PRO ZeroGPU quota on custom frontends.
+      var ZEROGPU_MSG = "supports-zerogpu-headers";
+      function getZeroGpuOrigin(hostname) {
+        if (!hostname) return null;
+        if (hostname.indexOf(".dev.") !== -1) {
+          return "https://moon-" + hostname.split(".")[1] + ".dev.spaces.huggingface.tech";
+        }
+        if (hostname.slice(-9) === ".hf.space") {
+          return "https://huggingface.co";
+        }
+        return null;
+      }
+      window.__hfZeroGpuOrigin = getZeroGpuOrigin;
+      window.addEventListener("message", function (ev) {
+        if (ev && ev.data === ZEROGPU_MSG) {
+          window.supports_zerogpu_headers = true;
+        }
+      });
+      try {
+        var zgOrigin = getZeroGpuOrigin(window.location.hostname);
+        if (zgOrigin && window.parent && window.parent !== window) {
+          window.parent.postMessage(ZEROGPU_MSG, zgOrigin);
+        }
+      } catch (_e) {}
+
+      function showBootError(msg) {
+        var vl = document.getElementById("view-loading");
+        var box = document.getElementById("load-error");
+        var txt = document.getElementById("load-error-text");
+        if (vl) vl.hidden = true;
+        if (txt) txt.textContent = msg;
+        if (box) box.hidden = false;
+      }
+
+      if (sign) {
+        var mods = [
+          "./viewer3d.js",
+          "./vendor/three/three.module.min.js",
+          "./vendor/three/OrbitControls.js",
+          "./vendor/three/GLTFLoader.js",
+          "./vendor/three/BufferGeometryUtils.js"
+        ];
+        var imports = {};
+        for (var i = 0; i < mods.length; i++) imports[mods[i]] = signUrl(mods[i]);
+        var im = document.createElement("script");
+        im.type = "importmap";
+        im.textContent = JSON.stringify({ imports: imports });
+        document.head.appendChild(im);
+
+        if (typeof FontFace === "function" && document.fonts) {
+          var lat = "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD";
+          var ext = "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF";
+          [
+            ["Instrument Sans", "fonts/instrument-sans-latin.woff2", { weight: "400 600", style: "normal", display: "swap", unicodeRange: lat }],
+            ["Instrument Sans", "fonts/instrument-sans-latin-ext.woff2", { weight: "400 600", style: "normal", display: "swap", unicodeRange: ext }],
+            ["IBM Plex Mono", "fonts/ibm-plex-mono-400-latin.woff2", { weight: "400", style: "normal", display: "swap", unicodeRange: lat }],
+            ["IBM Plex Mono", "fonts/ibm-plex-mono-400-latin-ext.woff2", { weight: "400", style: "normal", display: "swap", unicodeRange: ext }],
+            ["IBM Plex Mono", "fonts/ibm-plex-mono-500-latin.woff2", { weight: "500", style: "normal", display: "swap", unicodeRange: lat }],
+            ["IBM Plex Mono", "fonts/ibm-plex-mono-500-latin-ext.woff2", { weight: "500", style: "normal", display: "swap", unicodeRange: ext }]
+          ].forEach(function (f) {
+            try {
+              document.fonts.add(new FontFace(f[0], 'url("' + signUrl(f[1]) + '") format("woff2")', f[2]));
+            } catch (_e) {}
+          });
+        }
+      }
+
+      window.addEventListener("error", function (ev) {
+        if (window.__fluxAppBooted) return;
+        var detail = ev && ev.message ? " (" + ev.message + ")" : "";
+        showBootError("Could not load viewer modules" + detail + ". Reload the page to retry.");
+      });
+
+      var s = document.createElement("script");
+      s.type = "module";
+      s.src = signUrl("./app.js");
+      s.onerror = function () {
+        if (window.__fluxAppBooted) return;
+        showBootError("Could not load viewer modules (app.js or 3D viewer script failed to load). Reload the page to retry.");
+      };
+      document.body.appendChild(s);
+    })();
+  </script>
+</body>
+</html>

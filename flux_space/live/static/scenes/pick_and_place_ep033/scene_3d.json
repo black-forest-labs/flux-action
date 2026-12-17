@@ -1,0 +1,89 @@
+{
+  "scene_id": "pick_and_place_ep033",
+  "house_key": "procthor-10k_val_house_124_r5.5m",
+  "scene_label": "Living room (House 124)",
+  "glb_url": "scenes/procthor-10k_val_house_124_r5.5m.glb.gz",
+  "fps": 15.152,
+  "policy_dt_ms": 66.0,
+  "init_body_names": [
+    "candle_77f795c2402f54ee90454c0fe13bff06_1_1_2",
+    "tablelamp_6e2f5e8f97efa443eb5cdd757dda2889_1_1_2",
+    "book_be4d759484637aeb579b28e6a954b18d_1_1_2",
+    "book_be4d759484637aeb579b28e6a954b18d_1_2_2",
+    "pillow_c2e5b74c90bcaa6874a328cb6ef4cd0e_1_1_2",
+    "plate_116c282cada6585cba95461ec9640811_1_1_2",
+    "pen_6868af7336df691a6aad3bad70b207dc_1_1_2",
+    "cellulartelephone_1c60d868b0dca269a52a97d6a4c87375_1_1_2",
+    "bowl_be7868e9f68042e57983c0b0aeec19df_1_1_2",
+    "newspaper_6a6e2108eafb750ce630e6061b23bfa8_1_1_2",
+    "chestofdrawers_6e3a4148a857a4222c764362660c370a_1_2_2",
+    "chestofdrawers_6e3a4148a857a4222c764362660c370a_1_3_2",
+    "chestofdrawers_6e3a4148a857a4222c764362660c370a_1_4_2",
+    "chestofdrawers_6e3a4148a857a4222c764362660c370a_1_5_2",
+    "chestofdrawers_6e3a4148a857a4222c764362660c370a_1_6_2",
+    "chestofdrawers_6e3a4148a857a4222c764362660c370a_1_7_2",
+    "chestofdrawers_6e3a4148a857a4222c764362660c370a_1_8_2",
+    "chestofdrawers_6e3a4148a857a4222c764362660c370a_1_9_2",
+    "cellulartelephone_1c60d868b0dca269a52a97d6a4c87375_2_1_2",
+    "houseplant_2b4f762bb078335eb5fd1385018f7fe6_1_1_2",
+    "vase_177d512e3a9fe64690d3df0c325413fe_1_1_2",
+    "ashcan_27ba7c49bbccf220f68beea1b3ff0f8e_1_1_2",
+    "box_f6e09f3868d4ffa7924a0719511c099d_1_1_2",
+    "robot_0/base",
+    "robot_0/fr3_link0",
+    "robot_0/fr3_link1",
+    "robot_0/fr3_link2",
+    "robot_0/fr3_link3",
+    "robot_0/fr3_link4",
+    "robot_0/fr3_link5",
+    "robot_0/fr3_link6",
+    "robot_0/fr3_link7",
+    "robot_0/gripper/base",
+    "robot_0/gripper/left_driver",
+    "robot_0/gripper/left_coupler",
+    "robot_0/gripper/left_spring_link",
+    "robot_0/gripper/left_follower",
+    "robot_0/gripper/right_driver",
+    "robot_0/gripper/right_coupler",
+    "robot_0/gripper/right_spring_link",
+    "robot_0/gripper/right_follower",
+    "place_receptacle/Bowl_7_bowl_7"
+  ],
+  "initial_camera": {
+    "pos": [
+      1.6256498588177477,
+      1.661159751160969,
+      -2.841370828284354
+    ],
+    "target": [
+      0.9182880525353985,
+      0.808871135336883,
+      -3.7771824494718853
+    ],
+    "fov": 52.0,
+    "mujoco_pos": [
+      1.6256,
+      2.8414,
+      1.6612
+    ],
+    "mujoco_target": [
+      0.9183,
+      3.7772,
+      0.8089
+    ],
+    "check": {
+      "method": "raycast_solver",
+      "occlusions": 0,
+      "clearance_m": 1.621,
+      "max_abs_ndc_x": 0.309,
+      "ndc_y_range": [
+        -0.236,
+        0.384
+      ],
+      "robot_target_ndc_sep_x": 0.19,
+      "rel_azimuth_deg": -65,
+      "elevation_deg": 36,
+      "distance_m": 1.45
+    }
+  }
+}

@@ -1,0 +1,16 @@
+# Built site folders (real output and local scripted preview)
+dist/
+dist-preview/
+dist-flux40/
+dist-upload/
+upload_manifest.txt
+flux_first4_episodes/
+flux_40_episodes/
+
+# Local test temporary directories (never use /tmp)
+.test_tmp/
+
+# Python caches
+__pycache__/
+*.pyc
+sample_episodes/

@@ -1,0 +1,187 @@
+{
+  "default_scene_id": "pick_and_place_ep003",
+  "scenes": [
+    {
+      "scene_id": "pick_and_place_ep003",
+      "title": "Potato to bowl",
+      "task_type": "pick_and_place",
+      "task_label": "Pick & Place",
+      "scene": "procthor-10k/val/house_100",
+      "scene_label": "Kitchen (House 100)",
+      "house_key": "procthor-10k_val_house_100_r5.5m",
+      "default_prompt": "pick up the potato and place it on the bowl.",
+      "example_prompts": [
+        "pick up the potato and place it on the bowl.",
+        "pick up the potato",
+        "move the potato closer to the bowl",
+        "push the bowl to the left"
+      ],
+      "recorded_steps": 210,
+      "glb_url": "scenes/procthor-10k_val_house_100_r5.5m.glb.gz",
+      "scene_3d_url": "scenes/pick_and_place_ep003/scene_3d.json",
+      "thumb_url": "scenes/pick_and_place_ep003/thumb.jpg",
+      "n_tracked_bodies": 75
+    },
+    {
+      "scene_id": "pick_and_place_ep015",
+      "title": "Spoon to bowl",
+      "task_type": "pick_and_place",
+      "task_label": "Pick & Place",
+      "scene": "procthor-10k/val/house_110",
+      "scene_label": "Kitchen (House 110)",
+      "house_key": "procthor-10k_val_house_110_r5.5m",
+      "default_prompt": "pick up the spoon and place it on the bowl.",
+      "example_prompts": [
+        "pick up the spoon and place it on the bowl.",
+        "pick up the spoon",
+        "move the bowl to the right"
+      ],
+      "recorded_steps": 180,
+      "glb_url": "scenes/procthor-10k_val_house_110_r5.5m.glb.gz",
+      "scene_3d_url": "scenes/pick_and_place_ep015/scene_3d.json",
+      "thumb_url": "scenes/pick_and_place_ep015/thumb.jpg",
+      "n_tracked_bodies": 74
+    },
+    {
+      "scene_id": "open_ep008",
+      "title": "Open cabinet",
+      "task_type": "open",
+      "task_label": "Open",
+      "scene": "ithor/val/house_13",
+      "scene_label": "Kitchen (House 13)",
+      "house_key": "ithor_val_house_13_r5.5m",
+      "default_prompt": "open the cabinet.",
+      "example_prompts": [
+        "open the cabinet.",
+        "pull the cabinet door open"
+      ],
+      "recorded_steps": 314,
+      "glb_url": "scenes/ithor_val_house_13_r5.5m.glb.gz",
+      "scene_3d_url": "scenes/open_ep008/scene_3d.json",
+      "thumb_url": "scenes/open_ep008/thumb.jpg",
+      "n_tracked_bodies": 126
+    },
+    {
+      "scene_id": "close_ep001",
+      "title": "Close drawer",
+      "task_type": "close",
+      "task_label": "Close",
+      "scene": "ithor/val/house_13",
+      "scene_label": "Kitchen (House 13)",
+      "house_key": "ithor_val_house_13_r5.5m",
+      "default_prompt": "close the drawer.",
+      "example_prompts": [
+        "close the drawer.",
+        "push the drawer shut"
+      ],
+      "recorded_steps": 39,
+      "glb_url": "scenes/ithor_val_house_13_r5.5m.glb.gz",
+      "scene_3d_url": "scenes/close_ep001/scene_3d.json",
+      "thumb_url": "scenes/close_ep001/thumb.jpg",
+      "n_tracked_bodies": 126
+    },
+    {
+      "scene_id": "pick_and_place_ep033",
+      "title": "Candle to bowl",
+      "task_type": "pick_and_place",
+      "task_label": "Pick & Place",
+      "scene": "procthor-10k/val/house_124",
+      "scene_label": "Living room (House 124)",
+      "house_key": "procthor-10k_val_house_124_r5.5m",
+      "default_prompt": "pick up the candle and place it on the bowl.",
+      "example_prompts": [
+        "pick up the candle and place it on the bowl.",
+        "pick up the candle",
+        "move the bowl to the left"
+      ],
+      "recorded_steps": 690,
+      "glb_url": "scenes/procthor-10k_val_house_124_r5.5m.glb.gz",
+      "scene_3d_url": "scenes/pick_and_place_ep033/scene_3d.json",
+      "thumb_url": "scenes/pick_and_place_ep033/thumb.jpg",
+      "n_tracked_bodies": 42
+    },
+    {
+      "scene_id": "close_ep120",
+      "title": "Close dresser",
+      "task_type": "close",
+      "task_label": "Close",
+      "scene": "ithor/val/house_213",
+      "scene_label": "Living room (House 213)",
+      "house_key": "ithor_val_house_213_r5.5m",
+      "default_prompt": "close the dresser.",
+      "example_prompts": [
+        "close the dresser.",
+        "push the dresser drawer shut"
+      ],
+      "recorded_steps": 0,
+      "glb_url": "scenes/ithor_val_house_213_r5.5m.glb.gz",
+      "scene_3d_url": "scenes/close_ep120/scene_3d.json",
+      "thumb_url": "scenes/close_ep120/thumb.jpg",
+      "n_tracked_bodies": 56
+    },
+    {
+      "scene_id": "open_ep330",
+      "title": "Open dresser",
+      "task_type": "open",
+      "task_label": "Open",
+      "scene": "ithor/val/house_218",
+      "scene_label": "Living room (House 218)",
+      "house_key": "ithor_val_house_218_r5.5m",
+      "default_prompt": "open the dresser.",
+      "example_prompts": [
+        "open the dresser.",
+        "pull a dresser drawer open"
+      ],
+      "recorded_steps": 0,
+      "glb_url": "scenes/ithor_val_house_218_r5.5m.glb.gz",
+      "scene_3d_url": "scenes/open_ep330/scene_3d.json",
+      "thumb_url": "scenes/open_ep330/thumb.jpg",
+      "n_tracked_bodies": 55
+    },
+    {
+      "scene_id": "robosuite_bins",
+      "title": "Can to red bin",
+      "task_type": "pick_and_place",
+      "task_label": "Pick & Place",
+      "scene": "robosuite/robosuite_bins",
+      "scene_label": "Workbench with sorting bins",
+      "house_key": "robosuite_bins",
+      "default_prompt": "put the can in the red bin.",
+      "example_prompts": [
+        "put the can in the red bin.",
+        "pick up the can",
+        "move the milk carton to the red bin",
+        "put the cereal box in the red bin"
+      ],
+      "recorded_steps": 0,
+      "glb_url": "scenes/robosuite_bins.glb.gz",
+      "scene_3d_url": "scenes/robosuite_bins/scene_3d.json",
+      "thumb_url": "scenes/robosuite_bins/thumb.jpg",
+      "n_tracked_bodies": 21,
+      "tag": "Outside training data",
+      "credit": "Arena, peg, nut and object models adapted from robosuite (MIT licence, github.com/ARISE-Initiative/robosuite v1.5.1)"
+    },
+    {
+      "scene_id": "robosuite_pegs",
+      "title": "Square nut on peg",
+      "task_type": "place_on_peg",
+      "task_label": "Nut on peg",
+      "scene": "robosuite/robosuite_pegs",
+      "scene_label": "Workbench with pegs",
+      "house_key": "robosuite_pegs",
+      "default_prompt": "put the square nut on the square peg.",
+      "example_prompts": [
+        "put the square nut on the square peg.",
+        "put the round nut on the round peg",
+        "pick up the square nut"
+      ],
+      "recorded_steps": 0,
+      "glb_url": "scenes/robosuite_pegs.glb.gz",
+      "scene_3d_url": "scenes/robosuite_pegs/scene_3d.json",
+      "thumb_url": "scenes/robosuite_pegs/thumb.jpg",
+      "n_tracked_bodies": 20,
+      "tag": "Outside training data",
+      "credit": "Arena, peg, nut and object models adapted from robosuite (MIT licence, github.com/ARISE-Initiative/robosuite v1.5.1)"
+    }
+  ]
+}

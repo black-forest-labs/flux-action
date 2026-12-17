@@ -1,0 +1,68 @@
+{
+  "scene_id": "robosuite_bins",
+  "house_key": "robosuite_bins",
+  "scene_label": "Workbench with sorting bins",
+  "glb_url": "scenes/robosuite_bins.glb.gz",
+  "fps": 15.152,
+  "policy_dt_ms": 66.0,
+  "init_body_names": [
+    "can",
+    "milk_carton",
+    "cereal_box",
+    "robot_0/base",
+    "robot_0/fr3_link0",
+    "robot_0/fr3_link1",
+    "robot_0/fr3_link2",
+    "robot_0/fr3_link3",
+    "robot_0/fr3_link4",
+    "robot_0/fr3_link5",
+    "robot_0/fr3_link6",
+    "robot_0/fr3_link7",
+    "robot_0/gripper/base",
+    "robot_0/gripper/left_driver",
+    "robot_0/gripper/left_coupler",
+    "robot_0/gripper/left_spring_link",
+    "robot_0/gripper/left_follower",
+    "robot_0/gripper/right_driver",
+    "robot_0/gripper/right_coupler",
+    "robot_0/gripper/right_spring_link",
+    "robot_0/gripper/right_follower"
+  ],
+  "initial_camera": {
+    "pos": [
+      -0.10110917328102637,
+      1.7727348777693888,
+      -0.9836706940777958
+    ],
+    "target": [
+      0.2997576844394601,
+      0.8024954985490443,
+      0.016549936279038953
+    ],
+    "fov": 52.0,
+    "mujoco_pos": [
+      -0.1011,
+      0.9837,
+      1.7727
+    ],
+    "mujoco_target": [
+      0.2998,
+      -0.0165,
+      0.8025
+    ],
+    "check": {
+      "method": "raycast_solver",
+      "occlusions": 0,
+      "clearance_m": 1.206,
+      "max_abs_ndc_x": 0.452,
+      "ndc_y_range": [
+        -0.296,
+        0.416
+      ],
+      "robot_target_ndc_sep_x": 0.374,
+      "rel_azimuth_deg": -65,
+      "elevation_deg": 42,
+      "distance_m": 1.45
+    }
+  }
+}
