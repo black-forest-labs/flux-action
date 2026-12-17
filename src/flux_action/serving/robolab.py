@@ -162,7 +162,7 @@ def prepare_serving_policy(
     device="cuda",
     dtype: str = "keep",
     settings: dict[str, Any] | None = None,
-    compile_dit: bool = True,
+    compile_dit: bool | None = None,
     offload_text_encoder: bool = False,
     warmup: int = 1,
 ):

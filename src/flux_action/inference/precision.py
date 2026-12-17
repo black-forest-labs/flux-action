@@ -26,7 +26,7 @@ def prepare_for_serving(
     policy,
     *,
     device: str | torch.device | None = None,
-    compile_dit: bool = False,
+    compile_dit: bool | None = False,
     offload_text_encoder: bool = False,
     warmup: int = 0,
     warmup_fn: Callable[[], Any] | None = None,
@@ -36,6 +36,8 @@ def prepare_for_serving(
         policy.set_text_encoder_offload(True)
     if device is not None and str(policy.device) != str(device):
         policy.to(device)
+    if compile_dit is None:
+        compile_dit = policy.device.type != "xpu"
 
     prepared = False
     if policy.device.type in ("cuda", "xpu"):
