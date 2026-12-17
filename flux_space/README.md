@@ -1,6 +1,6 @@
 # FLUX 3 Action Space
 
-The code behind the [FLUX 3 Action live demo](https://huggingface.co/spaces/black-forest-labs/flux-3-action):
+The code behind the [FLUX 3 Action live demo](https://huggingface.co/spaces/black-forest-labs/flux-3-action-space):
 FLUX 3 Action drives a simulated Franka arm in MuJoCo, and the page streams the rollout as a 3D scene.
 
 | Folder | What it is |
@@ -14,7 +14,7 @@ FLUX 3 Action drives a simulated Franka arm in MuJoCo, and the page streams the 
 Large files are kept on Hugging Face, not in git:
 
 - the Space's scene bundle, 3D scenes, thumbnails and robosuite meshes and textures stay in the Space repo
-  `black-forest-labs/flux-3-action`; `python flux_space/live/tools/fetch_assets.py` downloads them;
+  `black-forest-labs/flux-3-action-space`; `python flux_space/live/tools/fetch_assets.py` downloads them;
 - the 40 recorded FLUX closed-loop runs (MS-Bench v1 THOR) are the dataset `black-forest-labs/flux-3-action-runs`.
 
 ## Common tasks

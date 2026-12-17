@@ -26,7 +26,7 @@ import sys
 from pathlib import Path
 
 SPACE_DIR = Path(__file__).resolve().parents[1]
-DEFAULT_REPO_ID = "black-forest-labs/flux-3-action"
+DEFAULT_REPO_ID = "black-forest-labs/flux-3-action-space"
 THREE_MODULES = [
     "static/vendor/three/three.module.min.js",
     "static/vendor/three/GLTFLoader.js",

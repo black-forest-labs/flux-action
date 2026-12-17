@@ -11,7 +11,7 @@ e.g. after rebuilding ``scenes_bundle.tar.gz``. ``--dry-run`` only lists what wo
 
 Usage (from anywhere; needs git)::
 
-    python flux_space/live/tools/publish.py [--repo-id black-forest-labs/flux-3-action] [--with-assets] [--dry-run]
+    python flux_space/live/tools/publish.py [--repo-id black-forest-labs/flux-3-action-space] [--with-assets] [--dry-run]
 """
 
 from __future__ import annotations

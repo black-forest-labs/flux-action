@@ -55,7 +55,7 @@ Binaries and large files are not in git; the Space repo holds them. Fetch them i
 (they are git-ignored) before running locally:
 
 ```bash
-python flux_space/live/tools/fetch_assets.py                                   # black-forest-labs/flux-3-action
+python flux_space/live/tools/fetch_assets.py                                   # black-forest-labs/flux-3-action-space
 python flux_space/live/tools/fetch_assets.py --repo-id OTHER/SPACE --revision COMMIT
 ```
 
@@ -105,7 +105,7 @@ folder, a copy of the tracked `src/flux_action` files and the repo's `LICENSE` a
 ```bash
 python flux_space/live/tools/publish.py --dry-run          # list what would be uploaded
 python flux_space/live/tools/publish.py                    # --repo-id OTHER/SPACE for another Space
-hf upload black-forest-labs/flux-3-action flux_space/live/.publish . --repo-type space \
+hf upload black-forest-labs/flux-3-action-space flux_space/live/.publish . --repo-type space \
     --delete 'flux_action/**' --commit-message "Sync from flux-action <commit>"
 ```
 

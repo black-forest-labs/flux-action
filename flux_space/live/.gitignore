@@ -1,4 +1,4 @@
-# Large binaries live on the Hugging Face Space (black-forest-labs/flux-3-action), not in git.
+# Large binaries live on the Hugging Face Space (black-forest-labs/flux-3-action-space), not in git.
 # Fetch them with: python tools/fetch_assets.py
 /scenes_bundle.tar.gz
 /static/scenes/*.glb.gz
