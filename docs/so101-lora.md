@@ -215,11 +215,11 @@ these cover both training and held-out episodes. Five joint targets are consecut
 the gripper stays absolute. Each training window contains 50 camera frames: eight observed ticks
 followed by 42 future frames, with scene left and wrist right on a 256 × 512 canvas. The first
 future action is relative to the last history command. Windows need complete history within one
-episode: a window start needs eight recorded ticks before it and 42 frames from it, all inside one
-keep range, so an episode (or a keep range left by `--strip-dead-windows`) must span at least
-50 frames, about 1.7 s at 30 Hz. Shorter ones are dropped silently from training; if too few
-remain, the trainer stops with a message that counts them. Check `n_frames` in the index's
-`manifest.json` if your dataset holds very short episodes.
+episode: those 50 frames inside one keep range, plus the command issued one tick before the first of
+them. An episode must therefore span at least 51 frames, about 1.7 s at 30 Hz (a keep range left by
+`--strip-dead-windows` at least 50, since that earlier command may precede the range). Shorter ones
+are dropped silently from training; if too few remain, the trainer stops with a message that counts
+them. Check `n_frames` in the index's `manifest.json` if your dataset holds very short episodes.
 
 The config uses separate video/action noise schedules, visual conditioning noise up to 0.2,
 and per-modality loss weights 1.0/0.5 with gripper channel weight 2, matching collab's history setup.
