@@ -33,7 +33,13 @@ from pathlib import Path
 import numpy as np
 
 from flux_action.checkpoints.artifacts import sha256
-from flux_action.data.droid.index import ROWS_FILENAME, load_manifest, write_manifest
+from flux_action.data.droid.index import (
+    ROWS_FILENAME,
+    column_values,
+    load_manifest,
+    select_episode,
+    write_manifest,
+)
 
 from . import ee50
 
@@ -74,7 +80,7 @@ def build_cartesian_rows(source_root, manifest: dict, output) -> dict:
         episode_col = table["episode_index"].to_numpy()
         for episode in group:
             n, start = episode["n_frames"], episode["from_index"]
-            part = table.filter(episode_col == episode["episode_index"])
+            part = select_episode(table, episode_col, episode["episode_index"])
             values, reason = _episode_rows(part, n, start)
             if reason is not None:
                 rejected[episode["episode_id"]] = reason
@@ -95,8 +101,8 @@ def _episode_rows(part, n: int, start: int) -> tuple[np.ndarray | None, str | No
         ("observation.state.cartesian_position", "observation.state.gripper_position"),
         ("action.cartesian_position", "action.gripper_position"),
     ):
-        p = np.asarray(part[pose].to_pylist(), np.float32)
-        g = np.asarray(part[grip].to_pylist(), np.float32).reshape(-1)
+        p = column_values(part[pose])
+        g = column_values(part[grip]).reshape(-1)
         if p.shape != (n, 6) or g.shape != (n,) or not (np.isfinite(p).all() and np.isfinite(g).all()):
             return None, f"invalid {pose} shape or values"
         if np.any((g < 0) | (g > 1)):

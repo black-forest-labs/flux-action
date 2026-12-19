@@ -210,19 +210,12 @@ def build_rows(source_root, manifest: dict, output) -> dict:
         episode_col = table["episode_index"].to_numpy()
         for episode in group:
             n, start = episode["n_frames"], episode["from_index"]
-            mask = episode_col == episode["episode_index"]
-            part = table.filter(mask)
-            reason = _validate_rows(part, n, start, task_index.get(episode["caption"]), info["fps"])
-            if reason is not None:
-                rejected[episode["episode_id"]] = reason
+            part = select_episode(table, episode_col, episode["episode_index"])
+            values = _episode_rows(part, n, start, task_index.get(episode["caption"]), info["fps"])
+            if isinstance(values, str):
+                rejected[episode["episode_id"]] = values
                 continue
-            joints = np.asarray(part["observation.state.joint_positions"].to_pylist(), np.float32)
-            grip = np.asarray(part["observation.state.gripper_position"].to_pylist(), np.float32).reshape(
-                n, 1
-            )
-            act = np.asarray(part["action.joint_position"].to_pylist(), np.float32)
-            act_grip = np.asarray(part["action.gripper_position"].to_pylist(), np.float32).reshape(n, 1)
-            rows[start : start + n] = np.concatenate([joints, grip, act, act_grip], axis=1)
+            rows[start : start + n] = values
             kept.append(episode)
     rows.flush()
     manifest["episodes"] = kept
@@ -233,7 +226,46 @@ def build_rows(source_root, manifest: dict, output) -> dict:
     return {"kept": len(kept), "rejected": rejected}
 
 
-def _validate_rows(part, n, start, expected_task, fps):
+def select_episode(table, episode_col: np.ndarray, episode_index: int):
+    """The rows of one episode in file order, the result of ``table.filter(episode_col == episode_index)``.
+
+    An episode is normally one run of consecutive rows, which is sliced without copying; ``table.filter``
+    passes over every column of the whole file for each episode.
+    """
+    mask = episode_col == episode_index
+    rows = np.flatnonzero(mask)
+    if len(rows) and rows[-1] - rows[0] + 1 == len(rows):
+        return table.slice(int(rows[0]), len(rows))
+    return table.filter(mask)
+
+
+def column_values(column, dtype=np.float32) -> np.ndarray:
+    """A parquet column as an array: ``(rows, width)`` for a list column, ``(rows,)`` for a scalar one.
+
+    The result of ``np.asarray(column.to_pylist(), dtype)``, read from the Arrow buffers instead of one Python
+    object per number. Only floating-point columns without nulls and with lists of one length take that path;
+    anything else is converted through Python lists as before, so it fails the same way.
+    """
+    import pyarrow as pa
+
+    array = column.combine_chunks() if isinstance(column, pa.ChunkedArray) else column
+    kind = array.type
+    if len(array) and array.null_count == 0:
+        if pa.types.is_list(kind) or pa.types.is_large_list(kind) or pa.types.is_fixed_size_list(kind):
+            values = array.flatten()
+            width = len(values) // len(array)
+            uniform = pa.types.is_fixed_size_list(kind) or bool(
+                (np.diff(array.offsets.to_numpy()) == width).all()
+            )
+            if uniform and width and values.null_count == 0 and pa.types.is_floating(values.type):
+                return values.to_numpy(zero_copy_only=False).astype(dtype).reshape(len(array), width)
+        elif pa.types.is_floating(kind):
+            return array.to_numpy(zero_copy_only=False).astype(dtype)
+    return np.asarray(column.to_pylist(), dtype)
+
+
+def _episode_rows(part, n, start, expected_task, fps) -> np.ndarray | str:
+    """One episode's ``(n, 16)`` rows (state, then action), or the reason it fails validation."""
     if part.num_rows != n:
         return f"{part.num_rows} rows for {n} frames"
     if not np.array_equal(part["frame_index"].to_numpy(), np.arange(n)):
@@ -246,17 +278,19 @@ def _validate_rows(part, n, start, expected_task, fps):
     grid = np.arange(n, dtype=np.float32) / np.float32(fps)
     if times.dtype != np.float32 or not np.array_equal(times.view(np.uint32), grid.view(np.uint32)):
         return "timestamps off the float32 15 Hz grid"
+    blocks = []
     for joints, grip in (
         ("observation.state.joint_positions", "observation.state.gripper_position"),
         ("action.joint_position", "action.gripper_position"),
     ):
-        j = np.asarray(part[joints].to_pylist(), np.float32)
-        g = np.asarray(part[grip].to_pylist(), np.float32)
+        j = column_values(part[joints])
+        g = column_values(part[grip])
         if j.shape != (n, 7) or g.size != n or not (np.isfinite(j).all() and np.isfinite(g).all()):
             return f"invalid {joints} shape or values"
         if np.any((g < 0) | (g > 1)):
             return f"{grip} outside [0, 1]"
-    return None
+        blocks += [j, g.reshape(n, 1)]
+    return np.concatenate(blocks, axis=1)
 
 
 def open_rows(path, total_frames: int) -> np.ndarray:

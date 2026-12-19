@@ -14,6 +14,7 @@
 """Manifest, rows array and the streaming window dataset on a synthetic compact layout."""
 
 import json
+import shutil
 
 import numpy as np
 import pytest
@@ -24,14 +25,17 @@ from flux_action.data.droid.index import (
     ROWS_FILENAME,
     build_manifest,
     build_rows,
+    column_values,
     load_manifest,
     open_rows,
+    select_episode,
     write_manifest,
 )
 from flux_action.data.droid.video import decode_window
 from flux_action.training.data import DataPosition, DroidWindowDataset, build_dataloader, epoch_order
 
-pq = pytest.importorskip("pyarrow.parquet")  # the data extra; skip these tests without it
+pa = pytest.importorskip("pyarrow")  # the data extra; skip these tests without it
+pq = pytest.importorskip("pyarrow.parquet")
 
 EPISODES = [
     {"n_frames": 40, "caption": "pick up the cup | grab the cup", "keep": [[0, 40]]},  # 8 starts
@@ -72,6 +76,120 @@ def test_manifest_counts_and_rows(indexed):
         and rows[41, 8] == pytest.approx(table[41]["action.joint_position"][0])
     )
     assert np.isnan(rows[80:]).all()  # frames of excluded episodes are never read
+
+
+def test_column_values_equal_the_python_list_conversion():
+    def reference(column):
+        return np.asarray(column.to_pylist(), np.float32)
+
+    values = np.random.default_rng(0).standard_normal((9, 7))
+    values[1, 2], values[4, 0], values[6, 6] = np.nan, np.inf, -0.0
+    columns = {
+        "list<float>": pa.array(values.astype(np.float32).tolist(), pa.list_(pa.float32())),
+        "list<double>": pa.array(values.tolist(), pa.list_(pa.float64())),
+        "large_list<float>": pa.array(values.astype(np.float32).tolist(), pa.large_list(pa.float32())),
+        "fixed_size_list<float>": pa.array(values.astype(np.float32).tolist(), pa.list_(pa.float32(), 7)),
+        "float": pa.array(values[:, 0], pa.float32()),
+        "double": pa.array(values[:, 3], pa.float64()),
+        # the slow path: integers, null values (NaN), empty lists and empty columns go through Python lists
+        "list<int64>": pa.array([[1, 2], [3, 4]], pa.list_(pa.int64())),
+        "list<float>, null value": pa.array([[1.0, None], [2.0, 3.0]], pa.list_(pa.float32())),
+        "float, null value": pa.array([1.0, None, 2.0], pa.float32()),
+        "list<float>, width 0": pa.array([[], []], pa.list_(pa.float32())),
+        "empty": pa.array([], pa.list_(pa.float32())),
+    }
+    for name, array in columns.items():
+        middle = len(array) // 2
+        chunked = pa.chunked_array([array.slice(0, middle), array.slice(middle)])
+        for column in (array, array.slice(2, 5), chunked, chunked.slice(1, 6)):
+            got, expected = column_values(column), reference(column)
+            assert got.dtype == np.float32 and got.shape == expected.shape, name
+            assert got.tobytes() == expected.tobytes(), name  # bit for bit, NaN and -0.0 included
+    assert column_values(columns["list<float>"]).shape == (9, 7)
+    assert column_values(columns["float"]).flags.writeable
+    # lists of differing lengths and missing lists are no rows array; they keep failing in the conversion
+    for bad in (
+        pa.array([[1.0, 2.0], [3.0]], pa.list_(pa.float32())),
+        pa.array([[1.0, 2.0, 3.0], [4.0]], pa.list_(pa.float32())),  # 4 values in 2 rows, still ragged
+        pa.array([[1.0], None], pa.list_(pa.float32())),
+    ):
+        with pytest.raises(ValueError):
+            reference(bad)
+        with pytest.raises(ValueError):
+            column_values(bad)
+
+
+def test_select_episode_equals_filtering():
+    def table_of(episodes):
+        n = len(episodes)
+        return pa.table(
+            {
+                "episode_index": pa.chunked_array([episodes[:4], episodes[4:]], pa.int64()),
+                "index": pa.chunked_array([list(range(4)), list(range(4, n))], pa.int64()),
+                "joints": pa.chunked_array(
+                    [[[float(i)] * 2 for i in range(4)], [[float(i)] * 2 for i in range(4, n)]],
+                    pa.list_(pa.float32()),
+                ),
+            }
+        )
+
+    consecutive = table_of([3, 3, 3, 5, 5, 5, 5, 8])  # episode 5 spans the two chunks
+    interleaved = table_of([3, 5, 3, 5, 5, 8, 3, 3])
+    for table in (consecutive, interleaved):
+        episode_col = table["episode_index"].to_numpy()
+        for episode in (3, 5, 8, 4):  # 4 is not in the file
+            part = select_episode(table, episode_col, episode)
+            expected = table.filter(episode_col == episode)
+            assert part.num_rows == expected.num_rows
+            assert part.to_pylist() == expected.to_pylist()
+            assert np.array_equal(column_values(part["joints"]), column_values(expected["joints"]))
+
+
+def test_rows_of_invalid_episodes_are_rejected_with_a_reason(indexed, tmp_path):
+    source, _, _ = indexed
+    data_file = "success/data/chunk-000/file-000.parquet"
+    original = pq.read_table(source / data_file)
+
+    def index_with(edit):
+        root = tmp_path / f"case-{len(list(tmp_path.iterdir()))}"
+        shutil.copytree(source / "success/meta", root / "success/meta")
+        records = original.to_pylist()
+        edit(records)
+        (root / data_file).parent.mkdir(parents=True)
+        pq.write_table(pa.Table.from_pylist(records, schema=original.schema), root / data_file)
+        manifest = build_manifest(root, source / "keep_ranges.json")
+        result = build_rows(root, manifest, root / ROWS_FILENAME)
+        return manifest, result, open_rows(root / ROWS_FILENAME, manifest["total_frames"])
+
+    reference = open_rows(indexed[1] / ROWS_FILENAME, original.num_rows)
+
+    def nan_state(records):  # episode 0 is frames 0..39
+        records[3]["observation.state.joint_positions"][2] = float("nan")
+
+    def open_gripper(records):  # episode 1 is frames 40..77
+        records[41]["action.gripper_position"] = [1.5]
+
+    def short_action(records):
+        records[41]["action.joint_position"] = [0.0] * 6  # every row of the episode, so not ragged
+        for record in records[40:78]:
+            record["action.joint_position"] = record["action.joint_position"][:6]
+
+    cases = [
+        (nan_state, "lab/episode-0", "invalid observation.state.joint_positions shape or values"),
+        (open_gripper, "lab/episode-1", "action.gripper_position outside [0, 1]"),
+        (short_action, "lab/episode-1", "invalid action.joint_position shape or values"),
+    ]
+    for edit, episode_id, reason in cases:
+        manifest, result, rows = index_with(edit)
+        assert result == {"kept": 1, "rejected": {episode_id: reason}}
+        assert manifest["counts"]["rows_rejected"] == 1 and len(manifest["episodes"]) == 1
+        kept = manifest["episodes"][0]
+        assert kept["episode_id"] != episode_id
+        span = slice(kept["from_index"], kept["from_index"] + kept["n_frames"])
+        assert np.array_equal(rows[span], reference[span])  # the valid episode is written unchanged
+        rejected = np.ones(len(rows), bool)
+        rejected[span] = False
+        assert np.isnan(rows[rejected]).all()  # nothing of a rejected episode reaches the rows array
 
 
 def test_windows_are_topology_invariant_and_exact(indexed):
