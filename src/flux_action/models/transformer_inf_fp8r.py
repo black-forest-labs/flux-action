@@ -18,7 +18,9 @@ per-row scale. The published checkpoint also quantizes video/text boundaries,
 time/vector embedders, and non-action modulations; action boundaries and
 modulations plus RMSNorm weights remain BF16. Runtime activation quantization,
 Q/K RMSNorm plus RoPE, and SwiGLU are ordinary Torch expressions; matrix
-multiplication uses :func:`torch._scaled_mm`.
+multiplication uses :func:`torch._scaled_mm` by default. On desktop RTX 5080
+and 5090 GPUs, compiled inference can use a block-scaled Triton kernel for
+large projections in the early video and joint blocks.
 """
 
 from __future__ import annotations
@@ -26,6 +28,8 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping
 from dataclasses import dataclass
+from functools import partial
+from importlib.util import find_spec
 from typing import Any
 
 import torch
@@ -93,6 +97,25 @@ def _scaled_mm(
         out_dtype=torch.bfloat16,
         use_fast_accum=True,
     )
+
+
+def _use_block_scaling(device: torch.device) -> bool:
+    if device.type != "cuda" or find_spec("triton") is None:
+        return False
+    # On the following GPUs, block-scaled FP8 has higher throughput than ordinary FP8
+    # when accumulating in FP32.
+    return torch.cuda.get_device_name(device) in (
+        "NVIDIA GeForce RTX 5080",
+        "NVIDIA GeForce RTX 5090",
+    )
+
+
+def _fp8r_mm(x: Tensor, weight: Tensor, x_scale: Tensor, weight_scale: Tensor) -> Tensor:
+    from ._fp8r_triton import fp8r_mm_via_mxfp8, supports_layout
+
+    if supports_layout(x, weight, x_scale, weight_scale):
+        return fp8r_mm_via_mxfp8(x, weight, x_scale, weight_scale)
+    return _scaled_mm(x, weight, x_scale, weight_scale)
 
 
 def _rmsnorm_rope(value: Tensor, weight: Tensor, rope: Tensor, eps: float) -> Tensor:
@@ -276,8 +299,10 @@ class _FP8RLinear(nn.Module):
         activation_scale: Tensor,
         rows: int,
         leading: tuple[int, ...],
+        *,
+        matmul=_scaled_mm,
     ) -> Tensor:
-        result = _scaled_mm(
+        result = matmul(
             activation_q,
             self.weight_q,
             activation_scale,
@@ -285,8 +310,8 @@ class _FP8RLinear(nn.Module):
         )[:rows, : self.out_features]
         return result.reshape(*leading, self.out_features)
 
-    def forward(self, x: Tensor) -> Tensor:
-        return self.forward_quantized(*self.quantize_input(x))
+    def forward(self, x: Tensor, *, matmul=_scaled_mm) -> Tensor:
+        return self.forward_quantized(*self.quantize_input(x), matmul=matmul)
 
 
 def _standalone_qkv_epilogue(
@@ -390,11 +415,12 @@ class _BlockProjections(nn.Module):
         heads: int,
         norm: _QKNorm,
         rope: Tensor,
+        matmul=_scaled_mm,
     ) -> tuple[Tensor, Tensor, Tensor]:
         weights = self.qkv_q.split(self.hidden, dim=0)
         scales = self.qkv_scale.split(self.hidden, dim=0)
         q_value, k_value, v_value = (
-            _scaled_mm(active_q, weight, active_scale, scale)
+            matmul(active_q, weight, active_scale, scale)
             for weight, scale in zip(weights, scales, strict=True)
         )
         return _standalone_qkv_epilogue(
@@ -409,8 +435,10 @@ class _BlockProjections(nn.Module):
             rope=rope,
         )
 
-    def mlp_value(self, active_q: Tensor, active_scale: Tensor, *, batch: int, tokens: int) -> Tensor:
-        packed = _scaled_mm(active_q, self.mlp_q, active_scale, self.mlp_scale)
+    def mlp_value(
+        self, active_q: Tensor, active_scale: Tensor, *, batch: int, tokens: int, matmul=_scaled_mm
+    ) -> Tensor:
+        packed = matmul(active_q, self.mlp_q, active_scale, self.mlp_scale)
         return _swiglu(packed.reshape(batch, tokens, 2 * self.mlp).contiguous())
 
 
@@ -477,7 +505,9 @@ class _ModeBlock(nn.Module):
         )
         del self.q_proj, self.k_proj, self.v_proj, self.mlp_in
 
-    def forward(self, x: Tensor, pe: Tensor, modulation: ModulationTuple, valid_length: int) -> Tensor:
+    def forward(
+        self, x: Tensor, pe: Tensor, modulation: ModulationTuple, valid_length: int, *, matmul=_scaled_mm
+    ) -> Tensor:
         shift, scale, gate = modulation
         active = (1 + scale) * self.pre_norm(x) + shift
         batch, tokens = active.shape[:2]
@@ -492,11 +522,12 @@ class _ModeBlock(nn.Module):
             heads=self.heads,
             norm=self.norm,
             rope=pe,
+            matmul=matmul,
         )
-        mlp = self.projections.mlp_value(active_q, active_scale, batch=batch, tokens=tokens)
+        mlp = self.projections.mlp_value(active_q, active_scale, batch=batch, tokens=tokens, matmul=matmul)
         attention = F.scaled_dot_product_attention(q, k, v).transpose(1, 2).flatten(2)
         attention = _pad_to_tokens(attention, x.shape[1])
-        branch = self.attn_out(attention) + self.mlp_out(mlp)
+        branch = self.attn_out(attention, matmul=matmul) + self.mlp_out(mlp, matmul=matmul)
         updated = x[:, :valid_length] + gate * branch[:, :valid_length]
         return _pad_to_tokens(updated, x.shape[1])
 
@@ -539,6 +570,8 @@ class _JointBlock(nn.Module):
         modulations: tuple[
             ModulationTuple, ModulationTuple, ModulationTuple, ModulationTuple, ModulationTuple
         ],
+        *,
+        matmul,
     ) -> Tensor:
         valid_length = sum(lengths)
         normalized = self.pre_norm(sequence[:, :valid_length])
@@ -560,11 +593,12 @@ class _JointBlock(nn.Module):
             heads=self.heads,
             norm=self.norm,
             rope=pe,
+            matmul=matmul,
         )
         attention = F.scaled_dot_product_attention(q, k, v).transpose(1, 2).flatten(2)
         attention = _pad_to_tokens(attention, sequence.shape[1])
-        mlp = self.projections.mlp_value(active_q, active_scale, batch=batch, tokens=tokens)
-        branch = self.attn_out(attention) + self.mlp_out(mlp)
+        mlp = self.projections.mlp_value(active_q, active_scale, batch=batch, tokens=tokens, matmul=matmul)
+        branch = self.attn_out(attention, matmul=matmul) + self.mlp_out(mlp, matmul=matmul)
         branch_pieces = branch[:, :valid_length].split(lengths, dim=1)
         sequence_pieces = sequence[:, :valid_length].split(lengths, dim=1)
         updated = torch.cat(
@@ -753,9 +787,10 @@ class FP8RInferenceDiT(nn.Module):
 
     def compile_hot(self) -> None:
         assert self._compiled_hot is None, "hot path already compiled"
-        self._compiled_hot = torch.compile(
-            self._forward_math, dynamic=False, fullgraph=True, mode="reduce-overhead"
-        )
+        device, _ = self._weight_spec()
+        matmul = _fp8r_mm if _use_block_scaling(device) else _scaled_mm
+        forward = partial(self._forward_math, matmul=matmul)
+        self._compiled_hot = torch.compile(forward, dynamic=False, fullgraph=True, mode="reduce-overhead")
 
     def _embed_time(self, timestep: Tensor) -> Tensor:
         return self.time_in(_timestep_embedding(timestep).to(torch.bfloat16))
@@ -950,7 +985,13 @@ class FP8RInferenceDiT(nn.Module):
         )
 
     def _forward_math(
-        self, request: _PreparedRequest, step: _PreparedStep, video: Tensor, action: Tensor
+        self,
+        request: _PreparedRequest,
+        step: _PreparedStep,
+        video: Tensor,
+        action: Tensor,
+        *,
+        matmul=_scaled_mm,
     ) -> tuple[Tensor, Tensor]:
         video_value = _pad_sequence(self.emb_in[VIDEO](video), ROW_ALIGNMENT)
         action_value = _pad_sequence(self.emb_in[ACTION](action), ROW_ALIGNMENT)
@@ -959,7 +1000,7 @@ class FP8RInferenceDiT(nn.Module):
         action_start = text_len + video_len + video_cond_len
         action_pe = request.rope[:, action_start : action_start + action_len]
         for block in self.content_mode_blocks[VIDEO]:
-            video_value = block(video_value, video_pe, step.video_early, video_len)
+            video_value = block(video_value, video_pe, step.video_early, video_len, matmul=matmul)
         for block in self.content_mode_blocks[ACTION]:
             action_value = block(action_value, action_pe, step.action_early, action_len)
         valid_streams = (
@@ -978,7 +1019,7 @@ class FP8RInferenceDiT(nn.Module):
             request.static_joint[2],
         )
         for block in self.single_blocks:
-            sequence = block(sequence, request.lengths, request.rope, mods)
+            sequence = block(sequence, request.lengths, request.rope, mods, matmul=matmul)
         offsets = (text_len, text_len + video_len + video_cond_len)
         video_hidden = self.final_layer[VIDEO].norm_final(sequence[:, offsets[0] : offsets[0] + video_len])
         video_hidden = video_hidden * step.final_video[1] + step.final_video[0]
