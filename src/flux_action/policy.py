@@ -875,9 +875,7 @@ class FluxActionPolicy(nn.Module):
         latent = packing.encode_single_frame(
             self.video_vae, canvas[:, 0], cfg.latent_hw, single_frame=cfg.single_frame_encode
         )  # (1, 96, 1, h, w)
-        video, video_ids = batched_prc_vid(
-            latent.to(torch.bfloat16), packing.video_time_ids(1, 0, 1, fps=cfg.fps)
-        )
+        video, video_ids = batched_prc_vid(latent.to(torch.bfloat16))
         values = state[:, None] * cfg.action_scale
         action, action_ids = batched_prc_action(
             values.transpose(1, 2), times_to_ids(torch.zeros(1, 1, device=state.device))
