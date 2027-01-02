@@ -403,7 +403,7 @@ def _validate_episode_rows(part, n: int, start: int, fps: int) -> str | None:
     if not np.array_equal(part["index"].to_numpy(), np.arange(start, start + n)):
         return "non-contiguous index"
     times = np.asarray(part["timestamp"].to_numpy(), dtype=np.float64)
-    if np.abs(times - np.arange(n) / fps).max() > 0.25 / fps:
+    if not np.all(np.abs(times - np.arange(n) / fps) <= 0.25 / fps):
         return f"timestamps off the {fps} Hz grid"
     return None
 

@@ -142,6 +142,27 @@ def test_index_manifest_rows_and_statistics(layout, request):
     assert statistics["frames"] == 40 + 38 + 44 + 41 and statistics["episodes"] == 4
 
 
+@pytest.mark.parametrize("timestamp", [None, np.nan])
+def test_index_rejects_nonfinite_timestamps(tmp_path, timestamp):
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    source = build_v3_dataset(tmp_path / "source", [dict(e) for e in EPISODES[:2]])
+    path = source / "data/chunk-000/file-000.parquet"
+    table = pq.read_table(path)
+    rows = table.to_pylist()
+    rows[1]["timestamp"] = timestamp
+    pq.write_table(pa.Table.from_pylist(rows, schema=table.schema), path)
+
+    out = tmp_path / "index"
+    summary = lerobot_index.index_dataset(source, out, CAMERAS)
+    assert summary["rows_rejected"] == {"episode_000000": "timestamps off the 30 Hz grid"}
+    indexed = np.load(out / "rows.f32.npy")
+    split = EPISODES[0]["n_frames"]
+    assert np.isnan(indexed[:split]).all()
+    assert np.isfinite(indexed[split:]).all()
+
+
 def test_both_layouts_yield_the_same_rows_and_statistics(v3, v21):
     rows3 = np.load(v3[1] / "rows.f32.npy")
     rows21 = np.load(v21[1] / "rows.f32.npy")
